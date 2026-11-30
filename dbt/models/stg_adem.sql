@@ -3,7 +3,7 @@ with page as (
     select item_id, first_seen, last_seen, replace(json_extract_string(body::json, '$.data.rawHtml'), '&quot;', '"') as html
     from {{ raw('adem') }} where item_id like '%/jobboard/offre/%'
 ), offer as (
-    select *, regexp_extract(html, '"offer":(\{[^{}]*\})', 1)::json as j from page
+    select *, try_cast(nullif(regexp_extract(html, '"offer":(\{[^{}]*\})', 1), '') as json) as j from page
 )
 select
     'adem' as source_id,
@@ -13,8 +13,8 @@ select
     'LU' as country,
     json_extract_string(j, '$.commune') as city,
     try_cast(json_extract_string(j, '$.publicationDate') as date) as published_on,
-    regexp_replace(substr(html, instr(html, 'jobboard-offer-main')), '<[^>]+>', ' ', 'g') as description,
+    regexp_replace(regexp_replace(substr(html, instr(html, 'jobboard-offer-main')), '^jobboard-offer-main[^>]*>', ''), '<[^>]+>', ' ', 'g') as description,
     item_id as url,
     first_seen,
     last_seen
-from offer
+from offer where j is not null
