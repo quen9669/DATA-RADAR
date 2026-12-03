@@ -4,6 +4,7 @@ on:
   pull_request:
   schedule:
     - cron: "0 4 * * *"
+    - cron: "0 16 * * *"
     - cron: "0 6 * * 1"
     - cron: "0 3 2 * *"
   workflow_dispatch:
@@ -48,7 +49,7 @@ jobs:
           python3 -c "import sqlite3; c = sqlite3.connect('f.db'); c.execute('CREATE TABLE jobs (id, salary)'); c.executemany('INSERT INTO jobs VALUES (?, ?)', [(1, 5000), (2, 'n/a')]); c.commit()"
           mkdir out && LEGACY=sqlite:f.db SCHEMAS=main DEST=out duckdb -bail < export_legacy.sql
   collect:
-    if: github.event.schedule == '0 4 * * *' || (github.event_name == 'workflow_dispatch' && inputs.sql == '' && inputs.task == '' || inputs.task == 'collect')
+    if: contains(fromJSON('["0 4 * * *", "0 16 * * *"]'), github.event.schedule) || (github.event_name == 'workflow_dispatch' && inputs.sql == '' && inputs.task == '' || inputs.task == 'collect')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
