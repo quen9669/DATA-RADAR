@@ -1,0 +1,15 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-4oynrc]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          t() { echo "== $1"; curl -s -m 60 -o /tmp/o -w "[%{http_code} %{size_download}o]\n" "$1"; head -c "${2:-300}" /tmp/o | tr '\n' ' '; echo; }
+          t "https://web.archive.org/cdx/search/cdx?url=moovijob.com/offres-emploi/*&output=txt&collapse=urlkey&limit=5&filter=statuscode:200" 600
+          t "https://web.archive.org/cdx/search/cdx?url=moovijob.com/offres-emploi/*&output=txt&collapse=urlkey&showNumPages=true" 100
+          t "https://index.commoncrawl.org/collinfo.json" 250
+          t "https://r.jina.ai/https://www.moovijob.com/offres-emploi/jobs-luxembourg?page=2" 600
+          t "https://archive.org/wayback/available?url=moovijob.com/offres-emploi/jobs-luxembourg" 400
