@@ -56,7 +56,7 @@ class PullTest(unittest.TestCase):
 
 
 class PageTest(unittest.TestCase):
-    SRC = {**JOB_ROOM, "source": "site", "url": "https://x.lu/jobs?page={page}", "fallback_url": "", "follow": r"(?:https://x\.lu)?/offre/[^\"' <>]+", "first": "1", "size": "1"}
+    SRC = {**JOB_ROOM, "source": "site", "url": "https://x.lu/jobs?page={page}", "fallback_url": "", "follow": r"(?:https://x\.lu)?/offre/[^\"' <>]+", "first": "1"}
 
     def run_pull(self, listings, cap=None):
         fetched = []
