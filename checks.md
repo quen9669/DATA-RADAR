@@ -58,3 +58,6 @@ Collecte du 24 nov. 2026 : 65 pages brutes (sitemap, 29 offres, 35 pages « mét
 | 3 | sans objet | pas de mensuel, de 13e mois ni de temps partiel dans les montants | — (le 13e mois est cité à part, à vérifier avec le recruteur) |
 | 4 | sans objet | toutes les offres sont des CDI temps plein, aucune mission freelance | — |
 | 5 | `/fr/jobs/projektingenieur-energie` Ingénieur énergie (publiée le 5 mai 2026) | aucune offre sans salaire ; retrait non détectable (pas de `validThrough`) | retrait non détecté |
+
+## jobs_lu et jobfinder (état mesuré le 8 déc. 2026)
+Bronze : jobs_lu 1 268 fiches détail, jobfinder 357, sur ~1 186 et ~350 offres en ligne (les « 94 » et « 18 » du tableau de bord sont les nouveautés d'un seul run, la collecte est incrémentale). Cause des trous de jobs_lu : 403 du site quand 8 fiches sont demandées en même temps ; corrigé par 3 requêtes en parallèle et un réessai après 5 s puis 20 s (403, 429, 503). Les fiches refusées sont de toute façon redemandées au run suivant. Cas 1 à 5 : à prendre dans `check_cases` et valider sur la page « Contrôle des données ».
