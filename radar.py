@@ -109,7 +109,8 @@ def known(source):
 def pull(src, method, pages, cap=None):
     """Listing pages until a short page (lists) or a page with no new detail link (pages); then the new detail pages."""
     rows, first, seen = [], int(src["first"]), set()
-    for page in range(first, first + pages):
+    step = 1 if method in LISTS else int(src["size"])  # page sources: "size" is the offset between two listing pages (GovJobs ?b=20)
+    for page in range(first, first + pages * step, step):
         try:
             text = METHODS[method](src, page)
         except Exception as e:
