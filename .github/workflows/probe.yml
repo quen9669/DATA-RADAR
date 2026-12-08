@@ -15,9 +15,10 @@ jobs:
       - run: pip install dbt-duckdb==1.11.1 pandas
       - working-directory: dbt
         run: |
-          dbt build --profiles-dir . -s postings+ --exclude "test_type:data" >/dev/null 2>&1 || dbt build --profiles-dir . -s +postings > /dev/null 2>&1 || true
+          dbt build --profiles-dir . -s +postings salary_text > /dev/null 2>&1 || true
           dbt show --profiles-dir . --output json --limit 20 --inline "select source_id, count(*) n, count(distinct source_item_id) ids, count(*) filter (where title is null or title='') no_title, count(*) filter (where company is null or company='') no_company, count(*) filter (where city is null or city='') no_city, count(*) filter (where published_on is null) no_date, count(*) filter (where length(description)<200) short_desc, count(*) filter (where salary_min is not null) sal, max(last_seen)::date seen from {{ ref('postings') }} where source_id in ('jobs_lu','jobfinder') group by 1"
-          dbt show --profiles-dir . --output json --limit 12 --inline "select offer_id, title, company, city, published_on, salary_min, salary_max, url from {{ ref('postings') }} where source_id in ('jobs_lu','jobfinder') using sample 12"  > /tmp/s.txt; cat /tmp/s.txt
+          dbt show --profiles-dir . --output json --limit 20 --inline "select split_part(p.offer_id,':',1) src, count(*) n, count(*) filter (where t.annual_min_eur is not null and t.excluded is null) salary_text, count(*) filter (where t.excluded is not null) excluded from {{ ref('postings') }} p left join {{ ref('salary_text') }} t using (offer_id) where p.source_id in ('jobs_lu','jobfinder') group by 1"
+          dbt show --profiles-dir . --output json --limit 12 --inline "select offer_id, title, company, city, published_on, salary_min, salary_max, url from {{ ref('postings') }} where source_id in ('jobs_lu','jobfinder') order by random()"  > /tmp/s.txt; cat /tmp/s.txt
           grep -oE 'https?://[^" ]+' /tmp/s.txt | sort -u > /tmp/u.txt
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
           while read u; do curl -s -m 30 -A "$UA" -o /tmp/b.html -w "%{http_code} %{size_download} $u\n" "$u"; sleep 2; done < /tmp/u.txt
