@@ -25,8 +25,8 @@ select
     try_cast(left(json_extract_string(j, '$.datePosted'), 10) as date) as published_on,
     coalesce('Salaire : ' || nullif(regexp_extract(html, '(?s)Entre\s+(\d+\s*k?\s+et\s+\d+\s*k?)\s*€', 1), '') || ' €. ', '') || regexp_replace(json_extract_string(j, '$.description'), '<[^>]+>', ' ', 'g') as description,
     item_id as url,
-    case unit when 'YEAR' then lo when 'MONTH' then lo * 12 end as salary_min,
-    case unit when 'YEAR' then coalesce(hi, lo) when 'MONTH' then coalesce(hi, lo) * 12 end as salary_max,
+    lo * case unit when 'YEAR' then 1 when 'MONTH' then 12 end as salary_min,
+    coalesce(hi, lo) * case unit when 'YEAR' then 1 when 'MONTH' then 12 end as salary_max,
     json_extract_string(j, '$.baseSalary.currency') as salary_currency,
     first_seen, last_seen
 from pay
