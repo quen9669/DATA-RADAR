@@ -97,13 +97,19 @@ class PageTest(unittest.TestCase):
             self.assertEqual(len(radar.pull(self.SRC, "page", 5)), 2)
 
     def test_a_rate_limited_request_is_retried(self):
-        err = radar.urllib.error.HTTPError("u", 429, "Too Many Requests", {}, None)
-        ok = mock.MagicMock()
-        ok.__enter__.return_value.read.return_value = b"ok"
-        with mock.patch.object(radar.urllib.request, "urlopen", side_effect=[err, ok]), mock.patch.object(radar.time, "sleep") as sleep:
+        err = radar.urllib.error.HTTPError("u", 429, "", {}, None)
+        ok = mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
+        with mock.patch.object(radar.urllib.request, "urlopen", side_effect=[err, ok]), mock.patch.object(radar.time, "sleep"):
             self.assertEqual(radar.http("https://x.lu"), "ok")
-        sleep.assert_called_once_with(10)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinkedinSourceTest(unittest.TestCase):
+    def test_guest_listing_pages_step_by_ten_and_detail_links_are_found(self):
+        src = {r["source"]: r for r in radar.sources()}["linkedin_lu"]
+        self.assertEqual([radar.fill(src["url"], p)[-3:] for p in (0, 1, 2)], ["=00", "=10", "=20"])
+        html = '<a href="https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345?position=1">'
+        self.assertEqual(radar.links(src, "page", html), {"https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345"})

@@ -1,5 +1,5 @@
 """Collect: one function per method, shared by every source. Raw items go to Parquet on R2, parsing is dbt's job."""
-import csv, datetime, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+import contextlib, csv, datetime, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 
@@ -19,7 +19,7 @@ def http(url, body=None, headers=None):
         except urllib.error.HTTPError as e:
             if e.code != 429 or not wait:
                 raise
-            time.sleep(wait)  # rate limited: wait, then try again
+            time.sleep(wait)  # rate limited: wait, retry
 
 
 def at(doc, path):
@@ -53,6 +53,10 @@ def jobspy(src, page, url=None):
     jobs = {}
     for term in args.pop("search_terms"):
         jobs |= {j["id"]: j for j in json.loads(scrape_jobs(search_term=term, **args).to_json(orient="records", date_format="iso"))}
+    for j in jobs.values():  # LinkedIn answers 429 to bursts: http() waits and asks again for the descriptions it refused
+        if "linkedin" in args["site_name"] and not j.get("description"):
+            with contextlib.suppress(Exception):
+                j["description_html"] = http("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/" + j["id"].removeprefix("li-"))
     return json.dumps(list(jobs.values()), ensure_ascii=False)
 
 
@@ -174,11 +178,11 @@ def sources(only=None):
         return [r for r in csv.DictReader(f) if only in (None, r["source"])]
 
 
-def check(only=None):
+def check():
     """Try every method of every source on one page, write nothing. Exit 1 if a source has no working method."""
     print("| source | method | result | items | with salary |\n|---|---|---|---|---|")
     bad = 0
-    for src in sources(only):
+    for src in sources():
         ok = False
         for method in src["methods"].split():
             try:
@@ -194,7 +198,7 @@ def check(only=None):
 
 def main(arg=None):
     if arg == "check":
-        return check(sys.argv[2] if len(sys.argv) > 2 else None)
+        return check()
     if arg == "compact":
         return compact(os.environ.get("MONTH"))
     if bucket_gb() > CAP_GB:
