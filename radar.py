@@ -167,11 +167,11 @@ def sources(only=None):
         return [r for r in csv.DictReader(f) if only in (None, r["source"])]
 
 
-def check():
+def check(only=None):
     """Try every method of every source on one page, write nothing. Exit 1 if a source has no working method."""
     print("| source | method | result | items | with salary |\n|---|---|---|---|---|")
     bad = 0
-    for src in sources():
+    for src in sources(only):
         ok = False
         for method in src["methods"].split():
             try:
@@ -187,7 +187,7 @@ def check():
 
 def main(arg=None):
     if arg == "check":
-        return check()
+        return check(sys.argv[2] if len(sys.argv) > 2 else None)
     if arg == "compact":
         return compact(os.environ.get("MONTH"))
     if bucket_gb() > CAP_GB:

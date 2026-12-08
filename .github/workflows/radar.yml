@@ -13,7 +13,7 @@ on:
         description: collect, check or compact (default collect)
         required: false
       source:
-        description: one source of sources.csv (collect only)
+        description: one source of sources.csv (collect or check)
         required: false
       sql:
         description: DuckDB SQL run against the R2 bucket (query job)
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install duckdb==2.0.1 python-jobspy
-      - run: python radar.py check | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: python radar.py check ${{ inputs.source }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
   compact:
     if: github.event.schedule == '0 3 2 * *' || inputs.task == 'compact'
