@@ -1,7 +1,10 @@
--- Indeed Luxembourg (JobSpy): one row per ad; the salary fields are structured.
-with ad as (select item_id, first_seen, last_seen, body::json as j from {{ raw('indeed_lu') }})
+-- Luxembourg ads read by JobSpy (Indeed, LinkedIn): one row per ad; the salary fields are structured. Bodies of other methods (pages) are skipped.
+{% set sources = ['indeed_lu', 'linkedin_lu'] %}
+with ad as (
+    {% for s in sources %}select '{{ s }}' as source_id, item_id, first_seen, last_seen, try_cast(body as json) as j from {{ raw(s) }}{{ ' union all ' if not loop.last }}{% endfor %}
+)
 select
-    'indeed_lu' as source_id,
+    source_id,
     item_id as source_item_id,
     json_extract_string(j, '$.title') as title,
     json_extract_string(j, '$.company') as company,
@@ -17,4 +20,4 @@ select
     upper(json_extract_string(j, '$.currency')) as salary_currency,
     first_seen,
     last_seen
-from ad
+from ad where json_extract_string(j, '$.job_url') is not null
