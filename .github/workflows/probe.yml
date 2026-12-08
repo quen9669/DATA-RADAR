@@ -7,9 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          t() { echo "== $1"; curl -s -m 60 -o /tmp/o -w "[%{http_code} %{size_download}o]\n" "$1"; head -c "${2:-300}" /tmp/o | tr '\n' ' '; echo; }
-          t "https://web.archive.org/cdx/search/cdx?url=moovijob.com/offres-emploi/*&output=txt&collapse=urlkey&limit=5&filter=statuscode:200" 600
-          t "https://web.archive.org/cdx/search/cdx?url=moovijob.com/offres-emploi/*&output=txt&collapse=urlkey&showNumPages=true" 100
-          t "https://index.commoncrawl.org/collinfo.json" 250
-          t "https://r.jina.ai/https://www.moovijob.com/offres-emploi/jobs-luxembourg?page=2" 600
-          t "https://archive.org/wayback/available?url=moovijob.com/offres-emploi/jobs-luxembourg" 400
+          W="https://web.archive.org/cdx/search/cdx?url=www.moovijob.com/offres-emploi/*&output=txt&collapse=urlkey&filter=statuscode:200&from=2026"
+          curl -s -m 120 "$W&fl=original,timestamp&limit=100000" > /tmp/w; echo wayback_2026_urls $(wc -l < /tmp/w); grep -vc 'jobs-luxembourg' /tmp/w; head -5 /tmp/w; awk '{print substr($2,1,6)}' /tmp/w | sort | uniq -c
+          curl -s -m 120 "https://web.archive.org/web/2026id_/https://www.moovijob.com/offres-emploi/jobs-luxembourg?page=3" -o /tmp/p -w "[%{http_code} %{size_download}]\n"; grep -o 'jobs-luxembourg[^"]*' /tmp/p | head -3
+          for c in CC-MAIN-2026-47 CC-MAIN-2026-40 CC-MAIN-2026-21; do curl -s -m 120 "https://index.commoncrawl.org/$c-index?url=www.moovijob.com/offres-emploi/*&output=json&limit=2000" > /tmp/c; echo $c $(wc -l < /tmp/c); head -c 400 /tmp/c; echo; done
