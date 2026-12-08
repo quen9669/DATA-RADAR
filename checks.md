@@ -45,7 +45,7 @@ Les colonnes « Observé » ci-dessus datent du build avant correctif. Corrigés
 ## À décider par FRANKS
 - Les cas 2, 3, 4 d'ADEM faute de données : accepter « 0 salaire sur ADEM » comme cas validé, ou attendre une offre avec salaire ?
 
-## Phase 4a (govjobs, jobs_lu, moovijob, luxsearch, jobfinder, indeed_lu) : cas à remplir après le premier run
+## Phase 4a (govjobs, jobs_lu, moovijob, luxsearch, jobfinder, indeed_lu, linkedin_lu) : cas à remplir après le premier run
 Mêmes 5 cas par source. Les candidats viendront de `check_cases` une fois les données collectées ; tant que les URL de liste et les motifs de liens de `sources.csv` ne sont pas confirmés par `python radar.py check`, aucune offre n'est validée. Cas 1 (salaire structuré) : `baseSalary` JSON-LD pour les 4 sites `page`, champs `min_amount`/`max_amount` pour indeed_lu.
 
 ## luxsearch (Luxembourg, cabinet de recrutement)
@@ -61,3 +61,6 @@ Collecte du 24 nov. 2026 : 65 pages brutes (sitemap, 29 offres, 35 pages « mét
 
 ## jobs_lu et jobfinder (état mesuré le 8 déc. 2026)
 Bronze : jobs_lu 1 268 fiches détail, jobfinder 357, sur ~1 186 et ~350 offres en ligne (les « 94 » et « 18 » du tableau de bord sont les nouveautés d'un seul run, la collecte est incrémentale). Cause des trous de jobs_lu : 403 du site quand 8 fiches sont demandées en même temps ; corrigé par 3 requêtes en parallèle et un réessai après 5 s puis 20 s (403, 429, 503). Les fiches refusées sont de toute façon redemandées au run suivant. Cas 1 à 5 : à prendre dans `check_cases` et valider sur la page « Contrôle des données ».
+
+## linkedin_lu (LinkedIn Luxembourg, sans compte connecté)
+Méthode principale JobSpy (`linkedin`, descriptions complètes), secours `page` sur l'API publique « guest » (listes par 10, puis pages détail avec JobPosting JSON-LD). Mêmes 5 cas que les autres sources, à remplir après le premier run : candidats via `check_cases`. Cas 1 : `min_amount`/`max_amount` (JobSpy) ou `baseSalary` (page), souvent absent sur LinkedIn : salary.py lit alors la description.

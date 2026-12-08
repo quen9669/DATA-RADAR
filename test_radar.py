@@ -25,13 +25,11 @@ class SplitTest(unittest.TestCase):
 
 class HttpTest(unittest.TestCase):
     def test_retries_a_refused_request_then_gives_up(self):
-        err = urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
-        ok = mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
-        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=[err, ok]):
+        err, ok = urllib.error.HTTPError("u", 403, "Forbidden", {}, None), mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
+        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=[err, ok, err, err, err]) as o:
             self.assertEqual(radar.http("https://x.test"), "ok")
-        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=[err] * 3) as o:
             self.assertRaises(urllib.error.HTTPError, radar.http, "https://x.test")
-            self.assertEqual(o.call_count, 3)
+            self.assertEqual(o.call_count, 5)
 
 
 class PullTest(unittest.TestCase):
@@ -110,3 +108,11 @@ class PageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinkedinSourceTest(unittest.TestCase):
+    def test_guest_listing_pages_step_by_ten_and_detail_links_are_found(self):
+        src = {r["source"]: r for r in radar.sources()}["linkedin_lu"]
+        self.assertEqual([radar.fill(src["url"], p)[-3:] for p in (0, 1, 2)], ["=00", "=10", "=20"])
+        html = '<a href="https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345?position=1">'
+        self.assertEqual(radar.links(src, "page", html), {"https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345"})

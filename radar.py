@@ -17,8 +17,7 @@ def http(url, body=None, headers=None):
             with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
                 return r.read().decode()
         except urllib.error.HTTPError as e:
-            if e.code not in (403, 429, 503) or not wait:
-                raise
+            if e.code not in (403, 429, 503) or not wait: raise
             time.sleep(wait)
 
 
@@ -53,6 +52,15 @@ def jobspy(src, page, url=None):
     jobs = {}
     for term in args.pop("search_terms"):
         jobs |= {j["id"]: j for j in json.loads(scrape_jobs(search_term=term, **args).to_json(orient="records", date_format="iso"))}
+    for j in jobs.values():  # LinkedIn answers 429 to bursts: ask again, slowly, for the descriptions it refused
+        if "linkedin" in args["site_name"] and not j.get("description"):
+            for wait in (5, 20):
+                time.sleep(wait)
+                try:
+                    j["description_html"] = http("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/" + j["id"].removeprefix("li-"))
+                    break
+                except Exception:
+                    pass
     return json.dumps(list(jobs.values()), ensure_ascii=False)
 
 
