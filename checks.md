@@ -62,5 +62,18 @@ Collecte du 24 nov. 2026 : 65 pages brutes (sitemap, 29 offres, 35 pages « mét
 ## jobs_lu et jobfinder (état mesuré le 8 déc. 2026)
 Bronze : jobs_lu 1 268 fiches détail, jobfinder 357, sur ~1 186 et ~350 offres en ligne (les « 94 » et « 18 » du tableau de bord sont les nouveautés d'un seul run, la collecte est incrémentale). Cause des trous de jobs_lu : 403 du site quand 8 fiches sont demandées en même temps ; corrigé par 3 requêtes en parallèle et un réessai après 5 s puis 20 s (403, 429, 503). Les fiches refusées sont de toute façon redemandées au run suivant. Cas 1 à 5 : à prendre dans `check_cases` et valider sur la page « Contrôle des données ».
 
+## GovJobs (État luxembourgeois) : sources `govjobs` (Salariés) et `govjobs_fp` (Fonctionnaires, employés, changement d'administration)
+Collecte du 8 déc. 2026. Pas de montant : l'État publie un **groupe de salaire** (A, B, C…), jamais une fourchette, donc aucun salaire n'est inventé (cas 1 = « aucun salaire » attendu). Les 7 offres de contrôle sont à choisir avec `check_cases`.
+
+| Cas | Offre | Attendu | Observé |
+|---|---|---|---|
+| 1 | `salaries/2026/C/Novembre/20261126-cuisinierresponsabledelacuisin-541536.html` | titre, lieu Mersch, date 26/11/2026, pas de salaire (groupe C) | à valider |
+| 2 | une offre `fonctionnaires` | titre, administration, date de l'URL | à valider |
+| 3 | une offre `employes` | idem | à valider |
+| 4 | une offre `changement-administration` | idem | à valider |
+| 5 | offre retirée de la liste | retrait non détecté pour l'instant | à valider |
+
+**Pagination** : la liste Fonctionnaires est paginée (`?b=20`…, 220 offres le 8 déc. 2026). Le site met un captcha sur les adresses avec paramètre ; la collecte utilise l'adresse de pagination publiée par le site lui-même (`/content/govjobs/...`), sans résoudre de captcha (accord de FRANKS sur la carte de décision). Les offres sans numéro dans l'URL sont identifiées par leur chemin.
+
 ## linkedin_lu (LinkedIn Luxembourg, sans compte connecté)
 Méthode principale JobSpy (`linkedin`, descriptions complètes), secours `page` sur l'API publique « guest » (listes par 10, puis pages détail avec JobPosting JSON-LD). Mêmes 5 cas que les autres sources, à remplir après le premier run : candidats via `check_cases`. Cas 1 : `min_amount`/`max_amount` (JobSpy) ou `baseSalary` (page), souvent absent sur LinkedIn : salary.py lit alors la description.

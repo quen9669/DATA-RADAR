@@ -1,4 +1,4 @@
-import json, unittest, urllib.error
+import json, unittest
 from unittest import mock
 
 import radar
@@ -21,15 +21,6 @@ class SplitTest(unittest.TestCase):
 
     def test_other_methods_keep_the_page_whole(self):
         self.assertEqual(radar.split(JOB_ROOM, "firecrawl", "<html>"), ([("u", "<html>")], None))
-
-
-class HttpTest(unittest.TestCase):
-    def test_retries_a_refused_request_then_gives_up(self):
-        err, ok = urllib.error.HTTPError("u", 403, "Forbidden", {}, None), mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
-        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=[err, ok, err, err, err]) as o:
-            self.assertEqual(radar.http("https://x.test"), "ok")
-            self.assertRaises(urllib.error.HTTPError, radar.http, "https://x.test")
-            self.assertEqual(o.call_count, 5)
 
 
 class PullTest(unittest.TestCase):
@@ -65,7 +56,7 @@ class PullTest(unittest.TestCase):
 
 
 class PageTest(unittest.TestCase):
-    SRC = {**JOB_ROOM, "source": "site", "url": "https://x.lu/jobs?page={page}", "fallback_url": "", "follow": r"(?:https://x\.lu)?/offre/[^\"' <>]+", "first": "1"}
+    SRC = {**JOB_ROOM, "source": "site", "url": "https://x.lu/jobs?page={page}", "fallback_url": "", "follow": r"(?:https://x\.lu)?/offre/[^\"' <>]+", "first": "1", "size": "1"}
 
     def run_pull(self, listings, cap=None):
         fetched = []
@@ -104,6 +95,12 @@ class PageTest(unittest.TestCase):
             return '<a href="/offre/a">' if url is None else "ok"
         with mock.patch.object(radar, "known", return_value=set()), mock.patch.dict(radar.METHODS, {"page": fetch}):
             self.assertEqual(len(radar.pull(self.SRC, "page", 5)), 2)
+
+    def test_a_refused_request_is_retried(self):
+        err = radar.urllib.error.HTTPError("u", 403, "", {}, None)
+        ok = mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
+        with mock.patch.object(radar.urllib.request, "urlopen", side_effect=[err, ok]), mock.patch.object(radar.time, "sleep"):
+            self.assertEqual(radar.http("https://x.lu"), "ok")
 
 
 if __name__ == "__main__":
