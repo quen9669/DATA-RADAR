@@ -12,7 +12,7 @@ select
     r.rank as salary_rank,
     greatest(max(os.vue_derniere_fois), max(p.last_seen)) as last_seen,
     count(*) filter (where os.etat = 'quarantaine') as quarantined,
-    coalesce(l.debut, max(p.last_seen)) as last_run_at,
+    coalesce(max(l.debut), max(p.last_seen)) as last_run_at,
     l.statut as last_run_status
 from {{ legacy('core/source') }} s
 full join p using (source_id)
