@@ -11,7 +11,7 @@ select
     'LU' as country,
     json_extract_string(j, '$.location') as city,
     try_cast(left(json_extract_string(j, '$.date_posted'), 10) as date) as published_on,
-    json_extract_string(j, '$.description') as description,
+    coalesce(json_extract_string(j, '$.description'), regexp_replace(regexp_extract(json_extract_string(j, '$.description_html'), '(?s)show-more-less-html__markup[^>]*>(.*?)</div>', 1), '<[^>]+>', ' ', 'g')) as description,
     json_extract_string(j, '$.job_url') as url,
     case json_extract_string(j, '$.interval') when 'yearly' then try_cast(json_extract_string(j, '$.min_amount') as double)
         when 'monthly' then try_cast(json_extract_string(j, '$.min_amount') as double) * 12 end as salary_min,
