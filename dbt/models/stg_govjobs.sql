@@ -1,4 +1,4 @@
--- GovJobs (LU, État): the detail page is plain HTML (label/value list, then free text); the pay is a salary group, never an amount. Published date = date in the URL.
+-- GovJobs (LU, État): the detail page is plain HTML (label/value list, then free text); the pay is a salary group, never an amount. Published date = date in the URL when it has one.
 with page as (
     select 'govjobs' as source_id, * from {{ raw('govjobs') }} union all select 'govjobs_fp', * from {{ raw('govjobs_fp') }}
 ), f as (
@@ -6,7 +6,7 @@ with page as (
 )
 select
     source_id,
-    regexp_extract(item_id, '-(\d+)\.html', 1) as source_item_id,
+    regexp_extract(item_id, '/(?:salaries|postes-vacants)/(.+)\.html', 1) as source_item_id,  -- the path: some offers have no numeric id
     trim(regexp_extract(html, '(?s)<h1>(.*?)</h1>', 1)) as title,
     coalesce(nullif(trim(regexp_extract(html, '(?s)<span>\s*Administration/Organisme\s*</span>\s*<b>(.*?)</b>', 1)), ''), trim(regexp_extract(html, '(?s)<span>\s*Ministère\s*</span>\s*<b>(.*?)</b>', 1))) as company,
     'LU' as country,
