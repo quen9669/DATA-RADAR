@@ -1,5 +1,5 @@
 """Collect: one function per method, shared by every source. Raw items go to Parquet on R2, parsing is dbt's job."""
-import csv, datetime, json, os, re, subprocess, sys, urllib.request
+import csv, datetime, json, os, re, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 
@@ -47,6 +47,15 @@ def jobspy(src, page, url=None):
     jobs = {}
     for term in args.pop("search_terms"):
         jobs |= {j["id"]: j for j in json.loads(scrape_jobs(search_term=term, **args).to_json(orient="records", date_format="iso"))}
+    for j in jobs.values():  # LinkedIn answers 429 to bursts: ask again, slowly, for the descriptions it refused
+        if "linkedin" in args["site_name"] and not j.get("description"):
+            for wait in (5, 20):
+                time.sleep(wait)
+                try:
+                    j["description_html"] = http("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/" + j["id"].removeprefix("li-"))
+                    break
+                except Exception:
+                    pass
     return json.dumps(list(jobs.values()), ensure_ascii=False)
 
 

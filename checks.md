@@ -45,7 +45,7 @@ Les colonnes « Observé » ci-dessus datent du build avant correctif. Corrigés
 ## À décider par FRANKS
 - Les cas 2, 3, 4 d'ADEM faute de données : accepter « 0 salaire sur ADEM » comme cas validé, ou attendre une offre avec salaire ?
 
-## Phase 4a (govjobs, jobs_lu, moovijob, luxsearch, jobfinder, indeed_lu) : cas à remplir après le premier run
+## Phase 4a (govjobs, jobs_lu, moovijob, luxsearch, jobfinder, indeed_lu, linkedin_lu) : cas à remplir après le premier run
 Mêmes 5 cas par source. Les candidats viendront de `check_cases` une fois les données collectées ; tant que les URL de liste et les motifs de liens de `sources.csv` ne sont pas confirmés par `python radar.py check`, aucune offre n'est validée. Cas 1 (salaire structuré) : `baseSalary` JSON-LD pour les 4 sites `page`, champs `min_amount`/`max_amount` pour indeed_lu.
 
 ## luxsearch (Luxembourg, cabinet de recrutement)
@@ -58,3 +58,6 @@ Collecte du 24 nov. 2026 : 65 pages brutes (sitemap, 29 offres, 35 pages « mét
 | 3 | sans objet | pas de mensuel, de 13e mois ni de temps partiel dans les montants | — (le 13e mois est cité à part, à vérifier avec le recruteur) |
 | 4 | sans objet | toutes les offres sont des CDI temps plein, aucune mission freelance | — |
 | 5 | `/fr/jobs/projektingenieur-energie` Ingénieur énergie (publiée le 5 mai 2026) | aucune offre sans salaire ; retrait non détectable (pas de `validThrough`) | retrait non détecté |
+
+## linkedin_lu (LinkedIn Luxembourg, sans compte connecté)
+Méthode principale JobSpy (`linkedin`, descriptions complètes), secours `page` sur l'API publique « guest » (listes par 10, puis pages détail avec JobPosting JSON-LD). Mêmes 5 cas que les autres sources, à remplir après le premier run : candidats via `check_cases`. Cas 1 : `min_amount`/`max_amount` (JobSpy) ou `baseSalary` (page), souvent absent sur LinkedIn : salary.py lit alors la description.

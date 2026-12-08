@@ -99,3 +99,11 @@ class PageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinkedinSourceTest(unittest.TestCase):
+    def test_guest_listing_pages_step_by_ten_and_detail_links_are_found(self):
+        src = {r["source"]: r for r in radar.sources()}["linkedin_lu"]
+        self.assertEqual([radar.fill(src["url"], p)[-3:] for p in (0, 1, 2)], ["=00", "=10", "=20"])
+        html = '<a href="https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345?position=1">'
+        self.assertEqual(radar.links(src, "page", html), {"https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345"})
