@@ -15,7 +15,7 @@
 | 0. Sauver | Historique VPS vers Parquet sur R2 | fait |
 | 1. Socle | `offers`, `health`, classement des sources | fait |
 | 2. Salaires | `salary.py`, 95 % de précision, min et max partout | fait |
-| 3. APIs | EURES LU, Job-Room CH, ADEM (Firecrawl), compaction. En attente : 7 jours sans trou, relecture des cas, plan Firecrawl, décision VPS (~13 déc.) | fusionnée, validation en attente |
+| 3. APIs | EURES LU, Job-Room CH, ADEM (Firecrawl), compaction. En attente : 7 jours sans trou, relecture des cas, plan Firecrawl. VPS : FRANKS le garde (8 déc.), plus de décision à attendre | fusionnée, validation en attente |
 | **4a. Quick wins** | Fonctions `page` et `jobspy`, sources ci-dessous, Luxembourg d'abord | à faire |
 | 4b. Le reste | jobs.ch, jobup.ch, LinkedIn, grands employeurs (ATS), institutions européennes, secours payants | plus tard |
 | 5. Compétences | Seed `skills`, liste par offre | plus tard |

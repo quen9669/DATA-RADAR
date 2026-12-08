@@ -12,14 +12,13 @@ CAP_GB = 9.5
 def http(url, body=None, headers=None):
     head = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", **(headers or {})}
     data = json.dumps(body).encode() if body is not None else None
-    for wait in (10, 30, 60, 0):
+    for wait in (10, 30, 60, 0):  # a site that refuses a burst (403, 429, 503) accepts the same request a little later
         try:
             with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
                 return r.read().decode()
         except urllib.error.HTTPError as e:
-            if e.code != 429 or not wait:
-                raise
-            time.sleep(wait)  # rate limited: wait, retry
+            if e.code not in (403, 429, 503) or not wait: raise
+            time.sleep(wait)
 
 
 def at(doc, path):
@@ -99,7 +98,7 @@ def follow(src, method, rows, cap=None):
         except Exception as e:
             print(u, e, file=sys.stderr)
 
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(3) as pool:
         return [r for r in pool.map(get, urls) if r]
 
 

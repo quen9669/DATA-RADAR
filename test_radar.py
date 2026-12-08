@@ -96,8 +96,8 @@ class PageTest(unittest.TestCase):
         with mock.patch.object(radar, "known", return_value=set()), mock.patch.dict(radar.METHODS, {"page": fetch}):
             self.assertEqual(len(radar.pull(self.SRC, "page", 5)), 2)
 
-    def test_a_rate_limited_request_is_retried(self):
-        err = radar.urllib.error.HTTPError("u", 429, "", {}, None)
+    def test_a_refused_request_is_retried(self):
+        err = radar.urllib.error.HTTPError("u", 403, "", {}, None)
         ok = mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
         with mock.patch.object(radar.urllib.request, "urlopen", side_effect=[err, ok]), mock.patch.object(radar.time, "sleep"):
             self.assertEqual(radar.http("https://x.lu"), "ok")
