@@ -1,5 +1,5 @@
 """Collect: one function per method, shared by every source. Raw items go to Parquet on R2, parsing is dbt's job."""
-import csv, datetime, json, os, re, subprocess, sys, time, urllib.request
+import contextlib, csv, datetime, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 
@@ -12,8 +12,14 @@ CAP_GB = 9.5
 def http(url, body=None, headers=None):
     head = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", **(headers or {})}
     data = json.dumps(body).encode() if body is not None else None
-    with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
-        return r.read().decode()
+    for wait in (10, 30, 60, 0):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
+                return r.read().decode()
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or not wait:
+                raise
+            time.sleep(wait)  # rate limited: wait, retry
 
 
 def at(doc, path):
@@ -47,15 +53,10 @@ def jobspy(src, page, url=None):
     jobs = {}
     for term in args.pop("search_terms"):
         jobs |= {j["id"]: j for j in json.loads(scrape_jobs(search_term=term, **args).to_json(orient="records", date_format="iso"))}
-    for j in jobs.values():  # LinkedIn answers 429 to bursts: ask again, slowly, for the descriptions it refused
+    for j in jobs.values():  # LinkedIn answers 429 to bursts: http() waits and asks again for the descriptions it refused
         if "linkedin" in args["site_name"] and not j.get("description"):
-            for wait in (5, 20):
-                time.sleep(wait)
-                try:
-                    j["description_html"] = http("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/" + j["id"].removeprefix("li-"))
-                    break
-                except Exception:
-                    pass
+            with contextlib.suppress(Exception):
+                j["description_html"] = http("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/" + j["id"].removeprefix("li-"))
     return json.dumps(list(jobs.values()), ensure_ascii=False)
 
 
@@ -112,7 +113,8 @@ def known(source):
 def pull(src, method, pages, cap=None):
     """Listing pages until a short page (lists) or a page with no new detail link (pages); then the new detail pages."""
     rows, first, seen = [], int(src["first"]), set()
-    for page in range(first, first + pages):
+    step = 1 if method in LISTS else int(src["size"])  # page sources: "size" is the offset between two listing pages (GovJobs ?b=20)
+    for page in range(first, first + pages * step, step):
         try:
             text = METHODS[method](src, page)
         except Exception as e:

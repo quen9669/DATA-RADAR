@@ -56,7 +56,7 @@ class PullTest(unittest.TestCase):
 
 
 class PageTest(unittest.TestCase):
-    SRC = {**JOB_ROOM, "source": "site", "url": "https://x.lu/jobs?page={page}", "fallback_url": "", "follow": r"(?:https://x\.lu)?/offre/[^\"' <>]+", "first": "1"}
+    SRC = {**JOB_ROOM, "source": "site", "url": "https://x.lu/jobs?page={page}", "fallback_url": "", "follow": r"(?:https://x\.lu)?/offre/[^\"' <>]+", "first": "1", "size": "1"}
 
     def run_pull(self, listings, cap=None):
         fetched = []
@@ -95,6 +95,12 @@ class PageTest(unittest.TestCase):
             return '<a href="/offre/a">' if url is None else "ok"
         with mock.patch.object(radar, "known", return_value=set()), mock.patch.dict(radar.METHODS, {"page": fetch}):
             self.assertEqual(len(radar.pull(self.SRC, "page", 5)), 2)
+
+    def test_a_rate_limited_request_is_retried(self):
+        err = radar.urllib.error.HTTPError("u", 429, "", {}, None)
+        ok = mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
+        with mock.patch.object(radar.urllib.request, "urlopen", side_effect=[err, ok]), mock.patch.object(radar.time, "sleep"):
+            self.assertEqual(radar.http("https://x.lu"), "ok")
 
 
 if __name__ == "__main__":
