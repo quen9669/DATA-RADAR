@@ -1,4 +1,4 @@
-import json, unittest
+import json, unittest, urllib.error
 from unittest import mock
 
 import radar
@@ -21,6 +21,17 @@ class SplitTest(unittest.TestCase):
 
     def test_other_methods_keep_the_page_whole(self):
         self.assertEqual(radar.split(JOB_ROOM, "firecrawl", "<html>"), ([("u", "<html>")], None))
+
+
+class HttpTest(unittest.TestCase):
+    def test_retries_a_refused_request_then_gives_up(self):
+        err = urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+        ok = mock.MagicMock(**{"__enter__.return_value.read.return_value": b"ok"})
+        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=[err, ok]):
+            self.assertEqual(radar.http("https://x.test"), "ok")
+        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=[err] * 3) as o:
+            self.assertRaises(urllib.error.HTTPError, radar.http, "https://x.test")
+            self.assertEqual(o.call_count, 3)
 
 
 class PullTest(unittest.TestCase):
