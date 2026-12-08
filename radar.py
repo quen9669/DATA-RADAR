@@ -9,10 +9,10 @@ BUCKET = os.environ.get("R2_BUCKET", "jobradar-data")
 CAP_GB = 9.5
 
 
-def http(url, body=None, headers=None):
+def http(url, body=None, headers=None, retry=True):
     head = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", **(headers or {})}
     data = json.dumps(body).encode() if body is not None else None
-    for wait in (10, 30, 60, 0):  # a site that refuses a burst (403, 429, 503) accepts the same request a little later
+    for wait in (10, 30, 60, 0) if retry else (0,):  # a site that refuses a burst (403, 429, 503) accepts the same request a little later
         try:
             with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
                 return r.read().decode()
@@ -32,12 +32,8 @@ def fill(text, page):
 
 
 def api(src, page, url=None):
-    body = json.loads(fill(src["body"], page)) if src["body"] else None
-    return http(fill(src["url"], page), body)
-
-
-def page(src, page, url=None):
-    return http(url or fill(src["url"], page))
+    """GET (a listing page, a detail page) or POST (src["body"]) of a URL."""
+    return http(url or fill(src["url"], page), json.loads(fill(src["body"], page)) if src["body"] else None)
 
 
 def firecrawl(src, page, url=None):
@@ -64,7 +60,7 @@ def apify(src, page, url=None):
     return http(src["fallback_url"], json.loads(src["body"])["apify"], {"Authorization": "Bearer " + os.environ["APIFY_TOKEN"]})
 
 
-METHODS = {"api": api, "page": page, "firecrawl": firecrawl, "jobspy": jobspy, "apify": apify}
+METHODS = {"api": api, "page": api, "firecrawl": firecrawl, "jobspy": jobspy, "apify": apify}
 LISTS = ("api", "jobspy", "apify")  # methods whose answer is a list of items
 
 
@@ -90,7 +86,7 @@ def links(src, method, text):
 
 def follow(src, method, rows, cap=None):
     """Detail pages linked from the listings, only those not stored yet; one that fails is retried at the next run."""
-    urls = sorted(set().union(*(links(src, method, r[4]) for r in rows)) - known(src["source"]))[:cap]
+    urls = sorted(set().union(*(links(src, method, r[4]) for r in rows)) - known(src["source"]).keys())[:cap]
 
     def get(u):
         try:
@@ -103,10 +99,31 @@ def follow(src, method, rows, cap=None):
 
 
 def known(source):
+    """{item_id: (last time it was fetched or checked, gone)} for everything stored so far."""
     try:
-        return {r[0] for r in connect().execute(f"SELECT DISTINCT item_id FROM read_parquet('r2://{BUCKET}/raw/source={source}/*/*.parquet')").fetchall()}
+        return {r[0]: r[1:] for r in connect().execute(f"SELECT item_id, max(fetched_at), bool_or(method = 'gone') FROM read_parquet('r2://{BUCKET}/raw/source={source}/*/*.parquet') GROUP BY 1").fetchall()}
     except Exception:
-        return set()
+        return {}
+
+
+def retire(src, here, cap=150):
+    """Offers stored earlier but absent from today's listings: ask the site (oldest check first, never every page).
+    404/410 -> a 'gone' row (the offer is closed), any other answer -> a 'seen' row (checked again later). src["alive"] = URL of one offer, default: the stored page."""
+    def url(i):
+        return src["alive"].replace("{id}", i) if src["alive"] else i if re.search(src["follow"] or "$^", i) else None
+
+    def look(i):
+        try:
+            http(url(i), retry=False)
+            return (src["source"], "seen", 0, i, "", None)
+        except urllib.error.HTTPError as e:
+            return (src["source"], "gone", 0, i, str(e.code), None) if e.code in (404, 410) else None
+        except Exception:
+            return None
+
+    old = sorted((t, i) for i, (t, gone) in known(src["source"]).items() if not gone and i not in here and url(i))
+    with ThreadPoolExecutor(3) as pool:
+        return [r for r in pool.map(look, [i for _, i in old[:cap]]) if r]
 
 
 def pull(src, method, pages, cap=None):
@@ -137,7 +154,7 @@ def collect(src, pages):
         try:
             rows = pull(src, method, pages)
             if rows:
-                return rows
+                return rows + retire(src, {r[3] for r in rows}.union(*(links(src, method, r[4]) for r in rows)))
             errors.append(f"{method}: no items")
         except Exception as e:
             errors.append(f"{method}: {e}")

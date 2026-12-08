@@ -49,7 +49,7 @@ class PullTest(unittest.TestCase):
     def test_follows_only_new_detail_links(self):
         listing = '{"rawHtml": "<a href=\\"https://x.lu/offre/a-1.html\\"> <a href=\\"https://x.lu/offre/b-2.html\\">"}'
         src = {**JOB_ROOM, "follow": r"https://x\.lu/offre/[^\"\\\\ <>]+\.html"}
-        with mock.patch.object(radar, "known", return_value={"https://x.lu/offre/a-1.html"}), \
+        with mock.patch.object(radar, "known", return_value={"https://x.lu/offre/a-1.html": (0, False)}), \
                 mock.patch.dict(radar.METHODS, {"firecrawl": lambda s, page, url=None: f"page of {url}"}):
             rows = radar.follow(src, "firecrawl", [("s", "firecrawl", 1, "u", listing, None)])
         self.assertEqual([(r[3], r[4]) for r in rows], [("https://x.lu/offre/b-2.html", "page of https://x.lu/offre/b-2.html")])
@@ -64,7 +64,7 @@ class PageTest(unittest.TestCase):
         def fetch(src, page, url=None):
             fetched.append(url or page)
             return listings[page - 1] if url is None else f"detail {url}"
-        with mock.patch.object(radar, "known", return_value=set()), mock.patch.dict(radar.METHODS, {"page": fetch}):
+        with mock.patch.object(radar, "known", return_value={}), mock.patch.dict(radar.METHODS, {"page": fetch}):
             return radar.pull(self.SRC, "page", 5, cap), fetched
 
     def test_page_code_is_dropped_but_the_offer_data_is_kept(self):
@@ -85,7 +85,7 @@ class PageTest(unittest.TestCase):
             if url == "https://x.lu/offre/a":
                 raise OSError("boom")
             return '<a href="/offre/a"> <a href="/offre/b">' if url is None else "ok"
-        with mock.patch.object(radar, "known", return_value=set()), mock.patch.dict(radar.METHODS, {"page": fetch}):
+        with mock.patch.object(radar, "known", return_value={}), mock.patch.dict(radar.METHODS, {"page": fetch}):
             self.assertEqual([r[3] for r in radar.pull(self.SRC, "page", 1)][-1], "https://x.lu/offre/b")
 
     def test_a_page_failing_after_the_first_keeps_the_pages_read(self):
@@ -93,7 +93,7 @@ class PageTest(unittest.TestCase):
             if url is None and page == 2:
                 raise OSError("404")
             return '<a href="/offre/a">' if url is None else "ok"
-        with mock.patch.object(radar, "known", return_value=set()), mock.patch.dict(radar.METHODS, {"page": fetch}):
+        with mock.patch.object(radar, "known", return_value={}), mock.patch.dict(radar.METHODS, {"page": fetch}):
             self.assertEqual(len(radar.pull(self.SRC, "page", 5)), 2)
 
     def test_a_refused_request_is_retried(self):
@@ -103,8 +103,23 @@ class PageTest(unittest.TestCase):
             self.assertEqual(radar.http("https://x.lu"), "ok")
 
 
-if __name__ == "__main__":
-    unittest.main()
+class RetireTest(unittest.TestCase):
+    SRC = {"source": "site", "follow": r"https://x\.lu/offre/\d+", "alive": ""}
+    OLD = {f"https://x.lu/offre/{n}": (n, False) for n in range(1, 6)} | {"https://x.lu/jobs?page=1": (0, False), "https://x.lu/offre/9": (0, True)}
+
+    def retire(self, answers, **kw):
+        def ask(url, retry=True):
+            if isinstance(answers[url[-1]], int):
+                raise radar.urllib.error.HTTPError(url, answers[url[-1]], "", {}, None)
+            return "ok"
+        with mock.patch.object(radar, "known", return_value=self.OLD), mock.patch.object(radar, "http", ask):
+            return [(r[1], r[3][-1]) for r in radar.retire({**self.SRC, **kw}, {"https://x.lu/offre/1"}, cap=3)]
+
+    def test_only_missing_offers_are_asked_oldest_first_and_404_410_close_them(self):
+        self.assertEqual(self.retire({"2": 404, "3": 410, "4": "ok"}), [("gone", "2"), ("gone", "3"), ("seen", "4")])
+
+    def test_a_refusal_is_not_a_closure_and_an_api_offer_uses_its_alive_url(self):
+        self.assertEqual(self.retire({"1": 403, "2": 403, "3": "ok"}, alive="https://api/{id}"), [("seen", "3")])
 
 
 class LinkedinSourceTest(unittest.TestCase):
@@ -113,3 +128,7 @@ class LinkedinSourceTest(unittest.TestCase):
         self.assertEqual([radar.fill(src["url"], p)[-3:] for p in (0, 1, 2)], ["=00", "=10", "=20"])
         html = '<a href="https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345?position=1">'
         self.assertEqual(radar.links(src, "page", html), {"https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345"})
+
+
+if __name__ == "__main__":
+    unittest.main()
