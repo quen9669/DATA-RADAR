@@ -2,7 +2,7 @@
 with page as (
     select 'govjobs' as source_id, * from {{ raw('govjobs') }} union all select 'govjobs_fp', * from {{ raw('govjobs_fp') }}
 ), f as (
-    select *, coalesce(json_extract_string(try_cast(body as json), '$.data.rawHtml'), body) as html from page where item_id like '%/postes-ouverts/%/20%.html'
+    select *, coalesce(json_extract_string(try_cast(body as json), '$.data.rawHtml'), body) as html from page where item_id like '%/' || case source_id when 'govjobs' then 'salaries' else 'postes-vacants' end || '/%/20%.html'
 )
 select
     source_id,

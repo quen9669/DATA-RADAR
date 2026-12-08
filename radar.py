@@ -1,5 +1,5 @@
 """Collect: one function per method, shared by every source. Raw items go to Parquet on R2, parsing is dbt's job."""
-import csv, datetime, json, os, re, subprocess, sys, urllib.request
+import csv, datetime, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 
@@ -12,8 +12,14 @@ CAP_GB = 9.5
 def http(url, body=None, headers=None):
     head = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", **(headers or {})}
     data = json.dumps(body).encode() if body is not None else None
-    with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
-        return r.read().decode()
+    for wait in (10, 30, 60, 0):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data, head), timeout=60) as r:
+                return r.read().decode()
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or not wait:
+                raise
+            time.sleep(wait)  # rate limited: wait, then try again
 
 
 def at(doc, path):
