@@ -152,7 +152,7 @@ def collect(src, pages):
     errors = []
     for method in src["methods"].split():
         try:
-            rows = pull(src, method, pages)
+            rows = pull(src, method, pages, int(src.get("cap") or 0) or None)  # src["cap"]: most detail pages read per run, the rest next run
             if rows:
                 return rows + retire(src, {r[3] for r in rows}.union(*(links(src, method, r[4]) for r in rows)))
             errors.append(f"{method}: no items")
