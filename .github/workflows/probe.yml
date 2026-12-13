@@ -1,0 +1,14 @@
+name: probe
+on: push
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B='https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search'
+          for q in "keywords=&location=Luxembourg&start=0" "keywords=&location=Luxembourg&start=10" "keywords=&location=Luxembourg&start=50" "keywords=&location=Luxembourg&start=100" "keywords=&location=Luxembourg&start=500" "keywords=&location=Luxembourg&start=990" "keywords=&location=Luxembourg&f_TPR=r86400&start=0" "keywords=data&location=Luxembourg&start=0"; do
+            curl -s -A "Mozilla/5.0" -o o.html -w "$q => %{http_code} " "$B?$q"; grep -c 'base-card' o.html; sleep 3
+          done
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            curl -s -A "Mozilla/5.0" -o /dev/null -w "burst $i %{http_code}\n" "$B?keywords=&location=Luxembourg&start=${i}0"
+          done
