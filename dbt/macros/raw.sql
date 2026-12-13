@@ -1,5 +1,6 @@
-{# Latest version of each item of a source, with its first and last sighting; raw days plus compacted months. #}
-{% macro raw(source) %}
+{# Latest version of each item of a source, with its first and last sighting; raw days plus compacted months. Rows of method 'seen'/'gone' are closure checks, not offers: raw('*', true) returns only the 'gone' ones. #}
+{% macro raw(source, gone=false) %}
+{% set kind = "method = 'gone'" if gone else "method not in ('seen', 'gone')" %}
 {% set root = "r2://" ~ env_var("R2_BUCKET", "jobradar-data") %}
 {% set compacted = run_query("select count(*) from glob('" ~ root ~ "/compact/*/data.parquet')").columns[0][0] > 0 if execute else false %}
 {% set stored = run_query("select count(*) from glob('" ~ root ~ "/raw/source=" ~ source ~ "/*/*.parquet')").columns[0][0] > 0 if execute else false %}
@@ -9,11 +10,11 @@ from (
     {% if stored %}
     union all
     select item_id, body, fetched_at as first_seen, fetched_at as last_seen
-    from read_parquet('{{ root }}/raw/source={{ source }}/*/*.parquet')
+    from read_parquet('{{ root }}/raw/source={{ source }}/*/*.parquet') where {{ kind }}
     {% endif %}
     {% if compacted %}
     union all
-    select item_id, body, first_seen, last_seen from read_parquet('{{ root }}/compact/*/data.parquet') where source = '{{ source }}'
+    select item_id, body, first_seen, last_seen from read_parquet('{{ root }}/compact/*/data.parquet') where source like '{{ source | replace('*', '%') }}' and {{ kind }}
     {% endif %}
 )
 window w as (partition by item_id)

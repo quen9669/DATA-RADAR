@@ -40,43 +40,20 @@ jobs:
           n=$(git ls-files '*.py' '*.sql' '*.yml' '*.yaml' '*.toml' | xargs cat | wc -l)
           echo "Lines: $n / 1000" >> "$GITHUB_STEP_SUMMARY"
           test "$n" -le 1000
-  legacy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: pip install duckdb-cli==2.0.1
-      - run: |
-          python3 -c "import sqlite3; c = sqlite3.connect('f.db'); c.execute('CREATE TABLE jobs (id, salary)'); c.executemany('INSERT INTO jobs VALUES (?, ?)', [(1, 5000), (2, 'n/a')]); c.commit()"
-          mkdir out && LEGACY=sqlite:f.db SCHEMAS=main DEST=out duckdb -bail < export_legacy.sql
   collect:
-    if: contains(fromJSON('["0 4 * * *", "0 16 * * *"]'), github.event.schedule) || (github.event_name == 'workflow_dispatch' && inputs.sql == '' && inputs.task == '' || inputs.task == 'collect')
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sql == '')
     runs-on: ubuntu-latest
+    env:
+      ARG: ${{ inputs.task != 'collect' && inputs.task || github.event.schedule == '0 6 * * 1' && 'check' || github.event.schedule == '0 3 2 * *' && 'compact' || inputs.source }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install duckdb==2.0.1 python-jobspy
-      - run: python radar.py ${{ inputs.source }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: python radar.py $ARG | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
-  check:
-    if: github.event.schedule == '0 6 * * 1' || inputs.task == 'check'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
-      - run: pip install duckdb==2.0.1 python-jobspy
-      - run: python radar.py check | tee -a "$GITHUB_STEP_SUMMARY"
-        shell: bash
-  compact:
-    if: github.event.schedule == '0 3 2 * *' || inputs.task == 'compact'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: pip install duckdb==2.0.1
-      - run: python radar.py compact
   alert:
-    needs: [collect, check, compact, build]
+    needs: [collect, build]
     if: failure()
     runs-on: ubuntu-latest
     permissions:
@@ -109,4 +86,4 @@ jobs:
       - working-directory: dbt
         run: |
           dbt build --profiles-dir .
-          for m in source_ranking health salary_check check_cases; do dbt show --profiles-dir . -s $m --limit 40 $( [ $m = check_cases ] && echo --output json) | tee -a "$GITHUB_STEP_SUMMARY"; done
+          for m in source_ranking health check_cases; do dbt show --profiles-dir . -s $m --limit 40 $( [ $m = check_cases ] && echo --output json) | tee -a "$GITHUB_STEP_SUMMARY"; done

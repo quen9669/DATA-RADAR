@@ -4,7 +4,7 @@ Pour chaque source : ouvrir l'offre sur le site, comparer avec la colonne « Att
 
 Cas : 1 salaire en champ dédié · 2 salaire dans le texte · 3 mensuel avec 13e mois ou temps partiel · 4 mission freelance (TJM) · 5 sans salaire puis retirée.
 
-Limites connues : aucune des trois sources n'a de champ salaire structuré (cas 1 sans objet) ; le retrait d'une offre n'est pas détecté (cas 5 : seule la première moitié, « salaire vide », est vérifiable).
+Limites connues : aucune des trois sources n'a de champ salaire structuré (cas 1 sans objet) ; le retrait d'une offre est détecté depuis le 8 déc. 2026 (colonne `closed_on` de `postings` : l'offre absente des listes puis en 404/410) ; pour contrôler le cas 5, rouvrir l'offre sur le site et comparer avec `closed_on`.
 
 ## eures (Luxembourg)
 
