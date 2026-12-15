@@ -7,6 +7,7 @@ from salary import parse
 
 BUCKET = os.environ.get("R2_BUCKET", "jobradar-data")
 CAP_GB = 9.5
+HOST = os.environ.get("HOST", "")  # where this run happens: "" = GitHub Actions, "vps" = the VPS (LinkedIn blocks GitHub's addresses)
 
 
 def http(url, body=None, headers=None, retry=True):
@@ -191,7 +192,7 @@ def save(src, rows):
 
 def sources(only=None):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources.csv"), newline="") as f:
-        return [r for r in csv.DictReader(f) if only in (None, r["source"])]
+        return [r for r in csv.DictReader(f) if r["source"] == only or only is None and (r.get("host") or "") == HOST]  # a source named on the command line runs anywhere
 
 
 def check():

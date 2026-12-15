@@ -123,8 +123,17 @@ class RetireTest(unittest.TestCase):
 
 
 class LinkedinSourceTest(unittest.TestCase):
+    def test_linkedin_runs_on_the_vps_only_unless_named(self):
+        def names(host, only=None):
+            with mock.patch.object(radar, "HOST", host):
+                return {s["source"] for s in radar.sources(only)}
+
+        self.assertNotIn("linkedin_lu", names(""))
+        self.assertEqual(names("vps"), {"linkedin_lu"})
+        self.assertEqual(names("", "linkedin_lu"), {"linkedin_lu"})
+
     def test_guest_listing_pages_step_by_ten_and_detail_links_are_found(self):
-        src = {r["source"]: r for r in radar.sources()}["linkedin_lu"]
+        src = radar.sources("linkedin_lu")[0]
         self.assertEqual([radar.fill(src["url"], p)[-3:] for p in (0, 10, 20)], ["t=0", "=10", "=20"])
         self.assertEqual(src["size"], "10")  # pull() steps by size: 10 offers per guest page
         html = '<a href="https://lu.linkedin.com/jobs/view/data-engineer-at-acme-4012345?position=1">'
